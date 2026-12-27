@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Atmos - Weather Dashboard</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar lift-card">
+
+        <div class="brand">
+            <i class="fa-solid fa-cloud-sun"></i>
+            <h2>Atmos</h2>
+        </div>
+
+        <div class="nav-menu">
+
+            <a href="#" class="nav-item active">
+                <i class="fa-solid fa-house"></i>
+                <span>Home</span>
+            </a>
+
+            <a href="#forecast" class="nav-item">
+                <i class="fa-solid fa-chart-column"></i>
+                <span>Forecast</span>
+            </a>
+
+            <a href="#details" class="nav-item">
+                <i class="fa-solid fa-location-dot"></i>
+                <span>Weather Details</span>
+            </a>
+
+        </div>
+
+        <div class="sidebar-bottom">
+            <p>Stay Weather Aware</p>
+            <span>Powered by Open-Meteo</span>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+
+        <header class="topbar">
+
+            <div class="search-wrapper" id="searchWrapper">
+                <form id="searchForm" class="search-box lift-card">
+
+                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                    <input
+                        type="text"
+                        id="cityInput"
+                        placeholder="Search any city..."
+                        autocomplete="off"
+                        required
+                    >
+
+                    <button type="submit" id="searchSubmitBtn" aria-label="Search">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                </form>
+
+                <div id="recentSearches" class="recent-searches"></div>
+            </div>
+
+            <div class="top-actions">
+                <span id="currentDate"></span>
+                <button class="reload-button" id="reloadButton" aria-label="Reload weather" title="Reload weather">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+                <button class="theme-button" id="themeButton" aria-label="Change theme">
+                    <i class="fa-solid fa-sun"></i>
+                </button>
+            </div>
+
+        </header>
+
+
+        <div id="errorMessage" class="error-message"></div>
+
+
+        <!-- DASHBOARD GRID -->
+
+        <section class="dashboard">
+
+            <!-- CURRENT WEATHER -->
+
+            <div class="current-card lift-card">
+
+                <div class="weather-location">
+
+                    <div>
+                        <h3>
+                            <i class="fa-solid fa-location-dot"></i>
+                            <span id="cityName">New Delhi</span>
+                        </h3>
+
+                        <p id="locationDate">Loading...</p>
+                    </div>
+
+                    <span class="live-label">
+                        <span class="live-dot"></span>
+                        LIVE
+                    </span>
+
+                </div>
+
+
+                <div class="current-weather">
+
+                    <div class="temperature-info">
+
+                        <h1 id="temperature">--°</h1>
+
+                        <h2 id="condition">Loading...</h2>
+
+                        <p>
+                            Feels like
+                            <span id="feelsLike">--°C</span>
+                        </p>
+
+                    </div>
+
+                    <div class="main-weather-icon" id="mainWeatherIcon">
+                        🌤️
+                    </div>
+
+                </div>
+
+
+                <div class="weather-stats">
+
+                    <div class="stat">
+                        <i class="fa-solid fa-droplet"></i>
+                        <h3 id="humidity">--%</h3>
+                        <p>Humidity</p>
+                    </div>
+
+                    <div class="stat">
+                        <i class="fa-solid fa-wind"></i>
+                        <h3 id="wind">-- km/h</h3>
+                        <p>Wind Speed</p>
+                    </div>
+
+                    <div class="stat">
+                        <i class="fa-regular fa-eye"></i>
+                        <h3 id="visibility">-- km</h3>
+                        <p>Visibility</p>
+                    </div>
+
+                    <div class="stat">
+                        <i class="fa-solid fa-gauge"></i>
+                        <h3 id="pressure">-- hPa</h3>
+                        <p>Pressure</p>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- FIVE DAY FORECAST -->
+
+            <div class="forecast-section" id="forecast">
+
+                <div class="section-heading">
+                    <h2>5-Day Forecast</h2>
+                    <i class="fa-solid fa-calendar-days"></i>
+                </div>
+
+                <div id="forecastList" class="forecast-list">
+
+                    <p class="loading-text">Loading forecast...</p>
+
+                </div>
+
+            </div>
+
+
+            <!-- HOURLY FORECAST -->
+
+            <div class="hourly-card lift-card">
+
+                <div class="section-heading">
+
+                    <h2>
+                        <i class="fa-regular fa-clock"></i>
+                        Hourly Forecast
+                    </h2>
+
+                    <span>Upcoming hours</span>
+
+                </div>
+
+                <div class="hourly-list" id="hourlyList">
+
+                    <p class="loading-text">Loading hourly forecast...</p>
+
+                </div>
+
+            </div>
+
+
+            <!-- WEATHER DETAILS -->
+
+            <div class="details-card lift-card" id="details">
+
+                <div class="section-heading">
+                    <h2>
+                        <i class="fa-solid fa-circle-info"></i>
+                        Weather Details
+                    </h2>
+                </div>
+
+                <div class="details-grid">
+
+                    <div class="detail-item">
+                        <i class="fa-solid fa-temperature-half"></i>
+                        <p>Temperature</p>
+                        <h3 id="detailTemp">--°C</h3>
+                        <span id="minMax">Max: --° / Min: --°</span>
+                    </div>
+
+                    <div class="detail-item">
+                        <i class="fa-solid fa-wind"></i>
+                        <p>Wind Direction</p>
+                        <h3 id="windDirection">--</h3>
+                        <span id="windDetails">-- km/h</span>
+                    </div>
+
+                    <div class="detail-item">
+                        <i class="fa-solid fa-cloud-rain"></i>
+                        <p>Rain Probability</p>
+                        <h3 id="rainChance">--%</h3>
+                        <span>Current forecast</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <footer>
+            Made with <i class="fa-solid fa-heart"></i> | Atmos Weather
+        </footer>
+
+    </main>
+
+</div>
+
+<script src="/static/script.js"></script>
+
+</body>
+</html>
