@@ -45,14 +45,8 @@ function getDayName(dateString, options = {}) {
 }
 
 function getCompassDirection(degrees) {
-    const directions = [
-        "N", "NE", "E", "SE",
-        "S", "SW", "W", "NW"
-    ];
-
-    return directions[
-        Math.round(degrees / 45) % 8
-    ];
+    const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return directions[Math.round(degrees / 45) % 8];
 }
 
 function showError(message) {
@@ -65,13 +59,10 @@ function clearError() {
 }
 
 function formatHour(timeString) {
-    return new Date(timeString).toLocaleTimeString(
-        "en-US",
-        {
-            hour: "numeric",
-            hour12: true
-        }
-    );
+    return new Date(timeString).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        hour12: true
+    });
 }
 
 
@@ -158,7 +149,7 @@ function renderWeatherResult(result, saveToHistory = false) {
     const hourly = data.hourly;
     const daily = data.daily;
 
-    updateCurrentWeather(location, current, data);
+    updateCurrentWeather(location, current);
     updateForecast(daily);
     updateHourlyForecast(hourly, current.time);
     updateDetails(current, daily, hourly);
@@ -170,6 +161,34 @@ function renderWeatherResult(result, saveToHistory = false) {
 }
 
 
+// API REQUESTS (made directly from the visitor's browser)
+
+async function getJSON(url) {
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.reason || "Unable to load weather.");
+    }
+
+    return data;
+}
+
+function fetchForecast(latitude, longitude) {
+    const params = new URLSearchParams({
+        latitude,
+        longitude,
+        current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,visibility",
+        hourly: "temperature_2m,precipitation_probability,weather_code",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min",
+        forecast_days: 6,
+        timezone: "auto"
+    });
+
+    return getJSON(`https://api.open-meteo.com/v1/forecast?${params}`);
+}
+
+
 // LOAD WEATHER BY CITY NAME
 
 async function loadWeather(city = "New Delhi", saveToHistory = false) {
@@ -178,17 +197,22 @@ async function loadWeather(city = "New Delhi", saveToHistory = false) {
     document.getElementById("cityName").textContent = "Loading...";
 
     try {
-        const response = await fetch(
-            `/api/weather?city=${encodeURIComponent(city)}`
+        const geo = await getJSON(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
         );
 
-        const result = await response.json();
+        const place = geo.results?.[0];
 
-        if (!response.ok) {
-            throw new Error(result.error || "Unable to load weather.");
+        if (!place) {
+            throw new Error("City not found");
         }
 
-        renderWeatherResult(result, saveToHistory);
+        const weather = await fetchForecast(place.latitude, place.longitude);
+
+        renderWeatherResult({
+            location: { city: place.name, country: place.country || "" },
+            weather
+        }, saveToHistory);
 
     } catch (error) {
         showError(error.message);
@@ -205,17 +229,23 @@ async function loadWeatherByCoords(lat, lon) {
     document.getElementById("cityName").textContent = "Detecting location...";
 
     try {
-        const response = await fetch(
-            `/api/weather?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
-        );
+        const weather = await fetchForecast(lat, lon);
+        const location = { city: "Your Location", country: "" };
 
-        const result = await response.json();
+        try {
+            const place = await getJSON(
+                `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2`
+            );
+            const a = place.address || {};
 
-        if (!response.ok) {
-            throw new Error(result.error || "Unable to load local weather.");
+            location.city = a.city || a.town || a.village || a.municipality ||
+                a.county || a.state || location.city;
+            location.country = a.country || "";
+        } catch {
+            // Keep "Your Location" if the name lookup fails
         }
 
-        renderWeatherResult(result, false);
+        renderWeatherResult({ location, weather }, false);
 
     } catch (error) {
         loadWeather("New Delhi");
@@ -237,9 +267,7 @@ function detectUserLocation() {
             () => {
                 loadWeather("New Delhi");
             },
-            {
-                timeout: 10000
-            }
+            { timeout: 10000 }
         );
     } else {
         loadWeather("New Delhi");
@@ -249,8 +277,7 @@ function detectUserLocation() {
 
 // CURRENT WEATHER
 
-function updateCurrentWeather(location, current, data) {
-
+function updateCurrentWeather(location, current) {
     const info = getWeatherInfo(current.weather_code);
 
     document.getElementById("cityName").textContent = location.country
@@ -261,9 +288,7 @@ function updateCurrentWeather(location, current, data) {
         `${Math.round(current.temperature_2m)}°`;
 
     document.getElementById("condition").textContent = info[0];
-
-    document.getElementById("mainWeatherIcon").textContent =
-        info[1];
+    document.getElementById("mainWeatherIcon").textContent = info[1];
 
     document.getElementById("feelsLike").textContent =
         `${Math.round(current.apparent_temperature)}°C`;
@@ -304,31 +329,20 @@ function updateCurrentWeather(location, current, data) {
 // FIVE DAY FORECAST
 
 function updateForecast(daily) {
-
     const forecastList = document.getElementById("forecastList");
-
     forecastList.innerHTML = "";
 
     for (let i = 1; i < 6; i++) {
-
         const info = getWeatherInfo(daily.weather_code[i]);
 
         const day = i === 1
             ? "Tomorrow"
-            : getDayName(daily.time[i], {
-                weekday: "long"
-            });
+            : getDayName(daily.time[i], { weekday: "long" });
 
-        const maxTemp = Math.round(
-            daily.temperature_2m_max[i]
-        );
-
-        const minTemp = Math.round(
-            daily.temperature_2m_min[i]
-        );
+        const maxTemp = Math.round(daily.temperature_2m_max[i]);
+        const minTemp = Math.round(daily.temperature_2m_min[i]);
 
         const card = document.createElement("div");
-
         card.className = "forecast-item";
 
         card.innerHTML = `
@@ -353,45 +367,28 @@ function updateForecast(daily) {
 // HOURLY FORECAST
 
 function updateHourlyForecast(hourly, currentTime) {
-
     const hourlyList = document.getElementById("hourlyList");
-
     hourlyList.innerHTML = "";
 
-    let startIndex = hourly.time.findIndex(
-        time => time >= currentTime
-    );
+    let startIndex = hourly.time.findIndex(time => time >= currentTime);
 
     if (startIndex === -1) {
         startIndex = 0;
     }
 
     for (let i = startIndex; i < startIndex + 6; i++) {
-
         if (i >= hourly.time.length) break;
 
         const info = getWeatherInfo(hourly.weather_code[i]);
-
-        const temp = Math.round(
-            hourly.temperature_2m[i]
-        );
+        const temp = Math.round(hourly.temperature_2m[i]);
 
         const card = document.createElement("div");
-
         card.className = "hourly-item";
 
         card.innerHTML = `
-            <div class="hourly-time">
-                ${formatHour(hourly.time[i])}
-            </div>
-
-            <div class="hourly-icon">
-                ${info[1]}
-            </div>
-
-            <div class="hourly-temp">
-                ${temp}°C
-            </div>
+            <div class="hourly-time">${formatHour(hourly.time[i])}</div>
+            <div class="hourly-icon">${info[1]}</div>
+            <div class="hourly-temp">${temp}°C</div>
         `;
 
         hourlyList.appendChild(card);
@@ -402,14 +399,8 @@ function updateHourlyForecast(hourly, currentTime) {
 // WEATHER DETAILS
 
 function updateDetails(current, daily, hourly) {
-
-    const max = Math.round(
-        daily.temperature_2m_max[0]
-    );
-
-    const min = Math.round(
-        daily.temperature_2m_min[0]
-    );
+    const max = Math.round(daily.temperature_2m_max[0]);
+    const min = Math.round(daily.temperature_2m_min[0]);
 
     document.getElementById("detailTemp").textContent =
         `${Math.round(current.temperature_2m)}°C`;
@@ -428,8 +419,7 @@ function updateDetails(current, daily, hourly) {
         hourly.time.findIndex(time => time >= current.time)
     );
 
-    const rainProbability =
-        hourly.precipitation_probability[hourIndex];
+    const rainProbability = hourly.precipitation_probability[hourIndex];
 
     document.getElementById("rainChance").textContent =
         `${rainProbability ?? 0}%`;
@@ -439,7 +429,6 @@ function updateDetails(current, daily, hourly) {
 // CITY SEARCH & RECENT DROPDOWN TRIGGERS
 
 searchForm.addEventListener("submit", function(event) {
-
     event.preventDefault();
 
     const city = cityInput.value.trim();
@@ -450,7 +439,6 @@ searchForm.addEventListener("submit", function(event) {
     } else {
         showRecentSearches();
     }
-
 });
 
 cityInput.addEventListener("focus", showRecentSearches);
@@ -528,17 +516,13 @@ themeButton.addEventListener("click", () => {
 // NAVIGATION ACTIVE STATE
 
 document.querySelectorAll(".nav-item").forEach(item => {
-
     item.addEventListener("click", function() {
-
         document.querySelectorAll(".nav-item").forEach(nav => {
             nav.classList.remove("active");
         });
 
         this.classList.add("active");
-
     });
-
 });
 
 
